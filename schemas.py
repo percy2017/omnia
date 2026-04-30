@@ -1,0 +1,33 @@
+from pydantic import BaseModel
+from typing import List, Optional, Literal, Any, Dict
+
+# --- Formato de ENTRADA de Omnia ---
+
+class ChatMessageInput(BaseModel):
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+class ChatRequest(BaseModel):
+    messages: List[ChatMessageInput]
+    stream: bool = False
+    temperature: Optional[float] = 0.7
+    max_tokens: Optional[int] = None
+    tools: Optional[List[Dict]] = None
+
+
+# --- Formato de SALIDA de Omnia ---
+
+class ChatMessageOutput(BaseModel):
+    role: Literal["assistant"]
+    content: str
+    thinking: Optional[str] = None
+    tool_calls: Optional[List[Dict]] = None
+
+class UsageOutput(BaseModel):
+    monthly_tokens: int
+    monthly_requests: int
+    tokens_remaining: int
+
+class ChatResponse(BaseModel):
+    message: ChatMessageOutput
+    usage: UsageOutput

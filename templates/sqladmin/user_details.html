@@ -1,0 +1,136 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="row">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Usuario: {{ model.name }}</h3></div>
+      <div class="card-body">
+        <table class="table table-vcenter">
+          <tbody>
+            <tr><td class="fw-bold">ID</td><td>{{ model.id }}</td></tr>
+            <tr><td class="fw-bold">Nombre</td><td>{{ model.name }}</td></tr>
+            <tr><td class="fw-bold">Email</td><td>{{ model.email }}</td></tr>
+            <tr><td class="fw-bold">Teléfono</td><td>{{ model.phone or "—" }}</td></tr>
+            <tr><td class="fw-bold">API Key</td><td><code style="word-break:break-all;font-size:0.75rem">{{ model.api_key }}</code></td></tr>
+            <tr><td class="fw-bold">Plan</td><td>{{ model.plan.name if model.plan else "—" }}</td></tr>
+            <tr><td class="fw-bold">Activo</td><td>{{ "Sí" if model.is_active else "No" }}</td></tr>
+            <tr><td class="fw-bold">Creado</td><td>{{ model.created_at.strftime("%d/%m/%y %H:%M") }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer">
+        <a href="{{ url_for('admin:list', identity=model_view.identity) }}" class="btn">Volver</a>
+        <a href="{{ url_for('admin:edit', identity=model_view.identity, pk=model.id) }}" class="btn btn-primary">Editar</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card mb-3" id="usage-card">
+      <div class="card-header"><h3 class="card-title">Uso del Mes</h3></div>
+      <div class="card-body">
+        <div id="usage-content" class="text-muted">Cargando...</div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">Últimos usos</h3></div>
+      <div class="card-body p-0">
+        <div id="logs-content" class="text-muted p-3">Cargando...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row mt-3">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">Historial de Conversación</h3></div>
+      <div class="card-body p-0">
+        <div id="conversation-content" class="text-muted p-3">Cargando...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function loadUsage() {
+  try {
+    const res = await fetch('/api/admin/usage/{{ model.id }}');
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+
+    const pct = d.plan_tokens > 0 ? (d.monthly_tokens / d.plan_tokens * 100).toFixed(1) : 0;
+    const barColor = pct > 80 ? 'bg-danger' : pct > 50 ? 'bg-warning' : 'bg-success';
+
+    document.getElementById('usage-content').innerHTML = `
+      <div class="mb-3">
+        <div class="d-flex justify-content-between mb-1">
+          <span>Tokens usados</span>
+          <span class="fw-bold">${d.monthly_tokens.toLocaleString()} / ${d.plan_tokens.toLocaleString()}</span>
+        </div>
+        <div class="progress" style="height:20px">
+          <div class="progress-bar ${barColor}" style="width:${Math.min(pct, 100)}%">${pct}%</div>
+        </div>
+      </div>
+      <div class="row text-center">
+        <div class="col-4 border-end">
+          <div class="text-2xl fw-bold text-success">${d.tokens_remaining.toLocaleString()}</div>
+          <div class="text-muted small">Restantes</div>
+        </div>
+        <div class="col-4 border-end">
+          <div class="text-2xl fw-bold text-primary">${d.monthly_requests}</div>
+          <div class="text-muted small">Requests</div>
+        </div>
+        <div class="col-4">
+          <div class="text-2xl fw-bold text-info">${d.total_requests}</div>
+          <div class="text-muted small">Total reqs</div>
+        </div>
+      </div>
+    `;
+
+    const logsHtml = d.logs.length
+      ? `<div class="table-responsive"><table class="table table-vcenter table-sm mb-0">
+          <thead><tr><th>Fecha</th><th>Tokens</th></tr></thead>
+          <tbody>${d.logs.map(l => `
+            <tr><td class="text-nowrap">${new Date(l.created_at).toLocaleString()}</td>
+            <td>${l.total_tokens}</td></tr>`).join('')}
+          </tbody></table></div>`
+      : '<div class="p-3 text-muted">Sin uso registrado</div>';
+    document.getElementById('logs-content').innerHTML = logsHtml;
+
+  } catch (e) {
+    document.getElementById('usage-content').innerHTML = `<div class="alert alert-danger mb-0">Error: ${e.message}</div>`;
+  }
+}
+loadUsage();
+
+async function loadConversation() {
+  const container = document.getElementById('conversation-content');
+  try {
+    const res = await fetch('/api/admin/conversation/{{ model.id }}');
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    if (!data.messages.length) {
+      container.innerHTML = '<div class="p-3 text-muted">Sin mensajes aún</div>';
+      return;
+    }
+    container.innerHTML = '<div class="table-responsive"><table class="table table-vcenter table-sm mb-0"><thead><tr><th>#</th><th>Rol</th><th>Contenido</th><th>Tokens</th><th>Fecha</th></tr></thead><tbody>' +
+      data.messages.map((m, i) => {
+        const roleClass = m.role === 'user' ? 'bg-blue-100' : m.role === 'assistant' ? 'bg-green-100' : 'bg-gray-100';
+        const contentPreview = m.content.length > 120 ? m.content.slice(0, 120) + '...' : m.content;
+        return `<tr class="${roleClass}">
+          <td class="text-muted" style="font-size:0.75rem">${i+1}</td>
+          <td><span class="badge ${m.role === 'user' ? 'bg-primary' : m.role === 'assistant' ? 'bg-success' : 'bg-secondary'}">${m.role}</span></td>
+          <td style="max-width:500px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.8rem" title="${m.content.replace(/"/g,'&quot;')}">${contentPreview}</td>
+          <td style="font-size:0.8rem">${m.tokens || '—'}</td>
+          <td class="text-nowrap" style="font-size:0.75rem">${new Date(m.created_at).toLocaleString()}</td>
+        </tr>`;
+      }).join('') + '</tbody></table></div>';
+  } catch (e) {
+    container.innerHTML = `<div class="alert alert-danger mb-0">Error: ${e.message}</div>`;
+  }
+}
+loadConversation();
+</script>
+{% endblock %}

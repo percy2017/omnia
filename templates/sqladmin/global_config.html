@@ -1,0 +1,108 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Configuración Global del LLM</h3>
+    </div>
+    <div class="card-body">
+      <div id="config-form">
+        <div class="mb-3">
+          <label class="form-label fw-bold">System Prompt</label>
+          <textarea id="system_prompt" class="form-control" rows="4" style="font-family:monospace;font-size:0.85rem"></textarea>
+          <div class="form-text">Se inyecta automáticamente si el cliente no envía uno.</div>
+        </div>
+        <div class="row mb-3">
+          <div class="col-md-4">
+            <label class="form-label fw-bold">Temperatura</label>
+            <div class="input-group">
+              <input id="temperature" type="number" step="0.05" min="0" max="2" class="form-control">
+              <span class="input-group-text" id="temp-val">0.70</span>
+            </div>
+            <div class="form-text">0 = preciso, 1 = creativo, 2 = muy creativo</div>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-bold">Streaming</label>
+            <select id="stream" class="form-control">
+              <option value="false">Desactivado (respuesta completa)</option>
+              <option value="true">Activado (SSE en vivo)</option>
+            </select>
+            <div class="form-text">Recomendado para ChatUI. Requiere manejo de SSE.</div>
+          </div>
+        </div>
+        <div class="alert alert-info" id="status-msg" style="display:none"></div>
+        <button class="btn btn-primary" onclick="saveConfig()">
+          <i class="fa-solid fa-save me-1"></i> Guardar configuración
+        </button>
+        <button class="btn btn-outline-secondary ms-2" onclick="resetDefaults()">
+          <i class="fa-solid fa-undo me-1"></i> Restaurar valores por defecto
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULTS = {
+  system_prompt: "Eres un asistente útil y amigable. Responde siempre en español.",
+  temperature: 0.70,
+  stream: false,
+};
+
+async function loadConfig() {
+  try {
+    const res = await fetch('/api/admin/global-config');
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    document.getElementById('system_prompt').value = d.system_prompt;
+    document.getElementById('temperature').value = d.temperature;
+    document.getElementById('temp-val').textContent = d.temperature.toFixed(2);
+    document.getElementById('stream').value = d.stream ? 'true' : 'false';
+  } catch (e) {
+    showStatus('Error al cargar: ' + e.message, 'danger');
+  }
+}
+
+async function saveConfig() {
+  const data = {
+    system_prompt: document.getElementById('system_prompt').value,
+    temperature: parseFloat(document.getElementById('temperature').value) || 0.7,
+    stream: document.getElementById('stream').value === 'true',
+  };
+  try {
+    const res = await fetch('/api/admin/global-config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    showStatus('Configuración guardada correctamente.', 'success');
+    loadConfig();
+  } catch (e) {
+    showStatus('Error al guardar: ' + e.message, 'danger');
+  }
+}
+
+function resetDefaults() {
+  document.getElementById('system_prompt').value = DEFAULTS.system_prompt;
+  document.getElementById('temperature').value = DEFAULTS.temperature;
+  document.getElementById('temp-val').textContent = DEFAULTS.temperature.toFixed(2);
+  document.getElementById('stream').value = DEFAULTS.stream ? 'true' : 'false';
+  showStatus('Valores por defecto cargados. Haz clic en "Guardar" para aplicarlos.', 'info');
+}
+
+function showStatus(msg, type) {
+  const el = document.getElementById('status-msg');
+  el.className = 'alert alert-' + type;
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+
+document.getElementById('temperature').addEventListener('input', function() {
+  document.getElementById('temp-val').textContent = parseFloat(this.value || 0).toFixed(2);
+});
+
+loadConfig();
+</script>
+{% endblock %}

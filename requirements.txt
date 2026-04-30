@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+aiosqlite
+sqlmodel
+pydantic
+httpx
+openai
+anthropic
+python-multipart
+jinja2
+starlette<1.0.0

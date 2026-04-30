@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+omnia.db
+*.db
+*.db-journal
+uvicorn.log
+.env
+*.egg-info/
+dist/
+build/
+.DS_Store
