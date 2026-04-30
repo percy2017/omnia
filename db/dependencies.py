@@ -2,8 +2,8 @@ from fastapi import Request, HTTPException, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
-from database import get_session
-from models import User, Plan, UsageLog
+from db.database import get_session
+from db.models import User, Plan, UsageLog
 from datetime import datetime
 
 async def get_api_key(request: Request) -> str:

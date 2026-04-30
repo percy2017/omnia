@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from database import get_session
-from models import Conversation
-from dependencies import get_current_user
+from db.database import get_session
+from db.models import Conversation
+from db.dependencies import get_current_user
 
 router = APIRouter()
 

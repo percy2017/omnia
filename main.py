@@ -2,14 +2,14 @@ from fastapi import FastAPI, Request
 from contextlib import asynccontextmanager
 from datetime import datetime
 from starlette.middleware.sessions import SessionMiddleware
-from database import init_db
+from db.database import init_db
 from routers import chat, admin, profile, conversation, public
-from config import ADMIN_USERNAME, ADMIN_PASSWORD
+from db.config import ADMIN_USERNAME, ADMIN_PASSWORD
 
 from sqladmin import Admin, ModelView
 from sqladmin.authentication import AuthenticationBackend
-from models import User, Plan, Provider, GlobalConfig, UsageLog, Conversation
-from database import engine
+from db.models import User, Plan, Provider, GlobalConfig, UsageLog, Conversation
+from db.database import engine
 
 class BasicAuthBackend(AuthenticationBackend):
     async def login(self, request: Request) -> bool:

@@ -1,7 +1,6 @@
 venv/
 __pycache__/
 *.pyc
-omnia.db
 *.db
 *.db-journal
 uvicorn.log
@@ -10,3 +9,4 @@ uvicorn.log
 dist/
 build/
 .DS_Store
+MESSAGE-TO-NEXTJS.md

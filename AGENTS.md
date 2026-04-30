@@ -14,7 +14,7 @@ DB auto-initializes via `lifespan`. Do not run outside the venv.
 
 ## Stack & Auth
 
-- **Framework:** FastAPI + async SQLAlchemy/SQLModel. **DB:** SQLite via `aiosqlite` (`omnia.db`).
+- **Framework:** FastAPI + async SQLAlchemy/SQLModel. **DB:** SQLite via `aiosqlite` (`db/omnia.db`).
 - **Upstream:** LLMs via HTTP (`httpx`). Each **Provider** has its own LLM and endpoint.
 - **Streaming:** SSE (`text/event-stream`), ends with `data: [DONE]\n\n`.
 - **Public API (`/v1/*`):** `Authorization: Bearer sk-omnia-<key>` or `x-api-key` header.
@@ -41,21 +41,36 @@ DB auto-initializes via `lifespan`. Do not run outside the venv.
 - **Configuración global** (`GlobalConfig`): system_prompt, temperature, stream. Se configura desde el dashboard. Si el cliente no envía system prompt, se inyecta el global.
 - Custom JSON format (not OpenAI-compatible).
 
-## Key files
+## Directory structure
 
-- `main.py` — app factory, lifespan, SQLAdmin setup, router wiring.
-- `config.py` — env-based settings.
-- `database.py` — async engine + session factory.
-- `models.py` — SQLModel tables: `Plan`, `User`, `Provider`, `Conversation`, `UsageLog`, `GlobalConfig`.
-- `schemas.py` — Pydantic models for chat requests/responses (custom format).
-- `dependencies.py` — API-key auth + quota enforcement (402 no plan, 429 quota exceeded).
-- `routers/chat.py` — `/v1/chat/completions`, sync + SSE streaming. Handles history + context trimming.
-- `routers/profile.py` — `GET /v1/profile`.
-- `routers/public.py` — `POST /v1/register`, `PUT /v1/profile/plan`.
-- `routers/conversation.py` — `GET/DELETE /v1/conversation`.
-- `routers/admin.py` — CRUD under `/api/admin` (hidden from docs). Global config endpoints. Ollama model listing.
-- `services/ollama.py` — raw external LLM calls with custom error messages.
-- `services/router.py` — provider failover by ascending `priority`.
+```
+omnia/
+├── main.py                 # App factory, lifespan, SQLAdmin, router wiring
+├── db/
+│   ├── config.py           # Env settings (DB_URL, admin creds, fallback plans)
+│   ├── database.py         # Async engine + session factory
+│   ├── dependencies.py     # API-key auth + quota enforcement
+│   ├── models.py           # SQLModel tables (Plan, User, Provider, Conversation, UsageLog, GlobalConfig)
+│   ├── schemas.py          # Pydantic request/response models
+│   └── omnia.db            # SQLite database file
+├── routers/
+│   ├── chat.py             # /v1/chat/completions (sync + SSE, history, trimming)
+│   ├── profile.py          # /v1/profile
+│   ├── public.py           # /v1/register, /v1/profile/plan
+│   ├── conversation.py     # /v1/conversation (GET/DELETE)
+│   └── admin/              # /api/admin CRUD (split into modules)
+│       ├── __init__.py
+│       ├── users.py        # Users CRUD
+│       ├── plans.py        # Plans CRUD
+│       ├── providers.py    # Providers CRUD + ollama-models endpoint
+│       ├── usage.py        # Usage endpoint
+│       ├── conversation.py # Conversation endpoint (admin)
+│       ├── config.py       # Global config GET/PUT
+│       └── stats.py        # Dashboard stats
+├── services/
+│   └── ollama.py           # Raw LLM calls (sync + stream) with error handling
+└── templates/sqladmin/     # Custom admin views (provider edit, user details, global config)
+```
 
 ## Custom error messages
 
@@ -104,8 +119,8 @@ Custom views (provider edit, user details, global config) use `edit_template`, `
 ## Traps
 
 - `favicon.ico` is not served — expect 404 (harmless).
-- `PLAN_INFO` in `config.py` is a hardcoded fallback; live plan data comes from `Plan` DB table.
-- `services/billing.py`, `services/proxy_chat.py`, `services/proxy_ollama.py`, `routers/images.py` are dead code.
+- `PLAN_INFO` in `db/config.py` is a hardcoded fallback; live plan data comes from `Plan` DB table.
+- `services/billing.py`, `services/proxy_chat.py`, `services/proxy_ollama.py`, `services/router.py`, `routers/images.py` have been deleted (dead code).
 - `require_active_plan` returns `(user, plan, tokens_remaining)` tuple.
 - `GlobalConfig` uses list_template override at `/dashboard/global-config/list` not the standard table view.
 

@@ -1,6 +1,6 @@
 import os
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./omnia.db")
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./db/omnia.db")
 OLLAMA_API_KEY = os.getenv("OLLAMA_API_KEY", "52b7e63f9e8c41eabebadd1b2b0ff7ff.AHChrVxPWDldQGZpxPOfTiME")
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "https://ollama.com/api")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "deepseek-v4-pro")

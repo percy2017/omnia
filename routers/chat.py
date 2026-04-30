@@ -5,11 +5,11 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
-from schemas import ChatRequest, ChatResponse, ChatMessageOutput, UsageOutput
-from models import Provider, UsageLog, Plan, Conversation, GlobalConfig
+from db.schemas import ChatRequest, ChatResponse, ChatMessageOutput, UsageOutput
+from db.models import Provider, UsageLog, Plan, Conversation, GlobalConfig
 from services.ollama import generate, generate_stream
-from database import get_session
-from dependencies import get_current_user, require_active_plan
+from db.database import get_session
+from db.dependencies import get_current_user, require_active_plan
 from datetime import datetime
 
 router = APIRouter()
@@ -160,7 +160,7 @@ async def chat_completions(
         await session.commit()
 
     # Build a minimal ChatRequest for ollama service
-    from schemas import ChatMessageInput
+    from db.schemas import ChatMessageInput
     mini_request = ChatRequest(
         messages=[ChatMessageInput(role=m["role"], content=m["content"]) for m in payload_messages],
         stream=gconfig.stream,

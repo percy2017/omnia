@@ -2,8 +2,8 @@ import json
 import httpx
 from typing import AsyncIterator, Dict, Any
 from fastapi import HTTPException
-from schemas import ChatRequest
-from models import Provider
+from db.schemas import ChatRequest
+from db.models import Provider
 
 
 async def _call_ollama_stream(url: str, headers: dict, body: dict):
