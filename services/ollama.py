@@ -53,17 +53,25 @@ async def _call_ollama_sync(url: str, headers: dict, body: dict) -> Dict[str, An
 
 
 def _build_body(request: ChatRequest, provider: Provider, stream: bool) -> dict:
-    messages = [{"role": m.role, "content": m.content} for m in request.messages]
+    raw_messages = []
+    for m in request.messages:
+        msg = {"role": m.role, "content": m.content}
+        if m.tool_calls:
+            msg["tool_calls"] = m.tool_calls
+        if m.tool_name:
+            msg["tool_name"] = m.tool_name
+        raw_messages.append(msg)
+
     body = {
         "model": provider.default_model,
-        "messages": messages,
+        "messages": raw_messages,
         "stream": stream,
     }
     if request.temperature is not None:
         body["options"] = body.get("options", {}) | {"temperature": request.temperature}
     if request.max_tokens is not None:
         body["options"] = body.get("options", {}) | {"num_predict": request.max_tokens}
-    if request.tools is not None:
+    if request.tools is not None and len(request.tools) > 0:
         body["tools"] = request.tools
     return body
 

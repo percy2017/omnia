@@ -26,10 +26,14 @@ DB auto-initializes via `lifespan`. Do not run outside the venv.
 | Método | Path | Auth | Descripción |
 |--------|------|------|-------------|
 | `POST` | `/v1/register` | No | Crear usuario y obtener API key |
+| `POST` | `/v1/check-email` | No | Verificar si email ya existe |
+| `GET` | `/v1/plans` | No | Listar planes disponibles |
 | `GET` | `/v1/profile` | Bearer | Perfil, plan y tokens del mes |
+| `PUT` | `/v1/profile` | Bearer | Actualizar nombre, email, teléfono |
 | `PUT` | `/v1/profile/plan` | Bearer | Cambiar de plan |
 | `POST` | `/v1/chat/completions` | Bearer | Chat sync o streaming |
 | `GET` | `/v1/conversation` | Bearer | Historial de conversación |
+| `GET` | `/v1/conversation/export` | Bearer | Exportar historial (JSON o CSV) |
 | `DELETE` | `/v1/conversation` | Bearer | Limpiar historial |
 
 ## Architecture
@@ -39,6 +43,7 @@ DB auto-initializes via `lifespan`. Do not run outside the venv.
 - **Historial gestionado en DB (`Conversation`)**. El cliente solo envía el último mensaje. El backend arma el payload completo desde la DB.
 - **Contexto inteligente**: si el historial supera el 90% del `context_length` del proveedor, se eliminan pares completos (user+assistant) más viejos.
 - **Configuración global** (`GlobalConfig`): system_prompt, temperature, stream. Se configura desde el dashboard. Si el cliente no envía system prompt, se inyecta el global.
+- **Tool calling interno**: `tools/webfetch` disponible para el LLM. Sin límite de turnos. Todos los tokens se contabilizan. La respuesta del chat incluye `history` con thinking, tool_calls y resultados de cada turno.
 - Custom JSON format (not OpenAI-compatible).
 
 ## Directory structure
@@ -54,7 +59,7 @@ omnia/
 │   ├── schemas.py          # Pydantic request/response models
 │   └── omnia.db            # SQLite database file
 ├── routers/
-│   ├── chat.py             # /v1/chat/completions (sync + SSE, history, trimming)
+│   ├── chat.py             # /v1/chat/completions (sync + SSE, history, trimming, tool calling loop)
 │   ├── profile.py          # /v1/profile
 │   ├── public.py           # /v1/register, /v1/profile/plan
 │   ├── conversation.py     # /v1/conversation (GET/DELETE)
@@ -67,6 +72,9 @@ omnia/
 │       ├── conversation.py # Conversation endpoint (admin)
 │       ├── config.py       # Global config GET/PUT
 │       └── stats.py        # Dashboard stats
+├── tools/
+│   ├── __init__.py         # Tool registry (REGISTRY, TOOLS_SCHEMAS, execute_tool())
+│   └── webfetch.py         # Tool: fetches URLs, converts to markdown/text/html
 ├── services/
 │   └── ollama.py           # Raw LLM calls (sync + stream) with error handling
 └── templates/sqladmin/     # Custom admin views (provider edit, user details, global config)

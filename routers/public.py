@@ -16,8 +16,22 @@ class RegisterRequest(BaseModel):
     phone: Optional[str] = None
     plan_id: Optional[int] = None
 
+class CheckEmailRequest(BaseModel):
+    email: str
+
 class PlanUpdateRequest(BaseModel):
     plan_id: int
+
+
+@router.post("/v1/check-email", tags=["Usuarios"])
+async def check_email(
+    data: CheckEmailRequest,
+    session: AsyncSession = Depends(get_session),
+):
+    """Verifica si un email ya está registrado."""
+    result = await session.execute(select(User).where(User.email == data.email))
+    user = result.scalar_one_or_none()
+    return {"exists": user is not None}
 
 @router.post("/v1/register", tags=["Usuarios"])
 async def register(
@@ -45,6 +59,25 @@ async def register(
         "plan_id": user.plan_id,
         "is_active": user.is_active,
     }
+
+@router.get("/v1/plans", tags=["Usuarios"])
+async def list_plans(
+    session: AsyncSession = Depends(get_session),
+):
+    """Devuelve todos los planes disponibles."""
+    result = await session.execute(select(Plan).order_by(Plan.monthly_price))
+    plans = result.scalars().all()
+    return [
+        {
+            "id": p.id,
+            "name": p.name,
+            "description": p.description,
+            "monthly_price": p.monthly_price,
+            "included_tokens": p.included_tokens,
+        }
+        for p in plans
+    ]
+
 
 @router.put("/v1/profile/plan", tags=["Usuarios"])
 async def update_plan(

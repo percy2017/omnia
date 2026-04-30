@@ -5,6 +5,7 @@ from typing import Optional, List
 class Plan(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str
+    description: Optional[str] = Field(default=None)
     monthly_price: float
     included_tokens: int = 0
     created_at: datetime = Field(default_factory=datetime.utcnow)
@@ -44,6 +45,7 @@ class Conversation(SQLModel, table=True):
     role: str
     content: str
     thinking: Optional[str] = Field(default=None)
+    tool_calls: Optional[str] = Field(default=None)
     tokens: Optional[int] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 

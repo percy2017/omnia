@@ -4,8 +4,10 @@ from typing import List, Optional, Literal, Any, Dict
 # --- Formato de ENTRADA de Omnia ---
 
 class ChatMessageInput(BaseModel):
-    role: Literal["system", "user", "assistant"]
+    role: Literal["system", "user", "assistant", "tool"]
     content: str
+    tool_calls: Optional[List[Dict]] = None
+    tool_name: Optional[str] = None
 
 class ChatRequest(BaseModel):
     messages: List[ChatMessageInput]
@@ -23,6 +25,13 @@ class ChatMessageOutput(BaseModel):
     thinking: Optional[str] = None
     tool_calls: Optional[List[Dict]] = None
 
+class HistoryEntry(BaseModel):
+    role: str
+    content: str
+    thinking: Optional[str] = None
+    tool_calls: Optional[List[Dict]] = None
+    tool_name: Optional[str] = None
+
 class UsageOutput(BaseModel):
     monthly_tokens: int
     monthly_requests: int
@@ -30,4 +39,5 @@ class UsageOutput(BaseModel):
 
 class ChatResponse(BaseModel):
     message: ChatMessageOutput
+    history: List[HistoryEntry] = []
     usage: UsageOutput

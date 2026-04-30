@@ -50,7 +50,8 @@ class PlanAdmin(ModelView, model=Plan):
     name = "Plan"
     name_plural = "Planes"
     icon = "fa-solid fa-layer-group"
-    column_list = [Plan.id, Plan.name, Plan.monthly_price, Plan.included_tokens]
+    column_list = [Plan.id, Plan.name, Plan.description, Plan.monthly_price, Plan.included_tokens]
+    form_excluded_columns = [Plan.users]
 
 class ProviderAdmin(ModelView, model=Provider):
     name = "Proveedor"

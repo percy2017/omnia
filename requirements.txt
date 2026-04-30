@@ -4,6 +4,7 @@ aiosqlite
 sqlmodel
 pydantic
 httpx
+markdownify
 python-multipart
 jinja2
 starlette<1.0.0
