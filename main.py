@@ -1,4 +1,8 @@
+import logging
+import time
+import traceback
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -6,6 +10,13 @@ from starlette.middleware.sessions import SessionMiddleware
 from db.database import init_db
 from routers import chat, admin, profile, conversation, public
 from db.config import ADMIN_USERNAME, ADMIN_PASSWORD
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+log = logging.getLogger("omnia")
 
 from sqladmin import Admin, ModelView
 from sqladmin.authentication import AuthenticationBackend
@@ -102,6 +113,30 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Omnia Gateway", version="0.1.0", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key="omnia-secret-key-change-in-prod")
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    log.error("Unhandled exception: %s %s\n%s",
+              request.method, request.url.path,
+              "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
+    return JSONResponse(status_code=500, content={"detail": "Error interno del servidor."})
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start = time.time()
+    body = None
+    if request.method in ("POST", "PUT") and "application/json" in request.headers.get("content-type", ""):
+        body = await request.body()
+    response = await call_next(request)
+    elapsed = time.time() - start
+    log.info(
+        "%s %s → %s (%.2fs) | client=%s",
+        request.method, request.url.path, response.status_code, elapsed,
+        request.client.host if request.client else "?",
+    )
+    if response.status_code >= 400 and body:
+        log.warning("Request body (truncated): %s", body[:2000].decode("utf-8", errors="replace"))
+    return response
 
 # SQLAdmin
 auth_backend = BasicAuthBackend(secret_key="omnia-secret-key-change-in-prod")

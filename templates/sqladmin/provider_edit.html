@@ -49,7 +49,7 @@ async function fetchOllamaModels() {
             </tr>
           </thead>
           <tbody>
-            ${data.models.filter(m => m.context && m.thinking && m.tools).map(m => {
+            ${data.models.filter(m => m.vision && m.thinking && m.tools).map(m => {
               const isCurrent = m.name === data.current;
               const ctx = m.context ? (m.context >= 1000000 ? (m.context/1000000).toFixed(0)+'M' : (m.context/1000).toFixed(0)+'K') : '?';
               const params = m.params ? (parseInt(m.params) >= 1000000000000 ? (parseInt(m.params)/1000000000000).toFixed(1)+'T' : (parseInt(m.params)/1000000000).toFixed(0)+'B') : '?';

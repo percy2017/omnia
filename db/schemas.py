@@ -1,5 +1,13 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, AliasChoices
 from typing import List, Optional, Literal, Any, Dict
+
+
+class IntegrationCredentials(BaseModel):
+    site_url: Optional[str] = Field(default=None, validation_alias=AliasChoices("siteUrl"))
+    consumer_key: Optional[str] = Field(default=None, validation_alias=AliasChoices("consumerKey"))
+    consumer_secret: Optional[str] = Field(default=None, validation_alias=AliasChoices("consumerSecret"))
+    server_url: Optional[str] = Field(default=None, validation_alias=AliasChoices("serverUrl", "url"))
+    apikey: Optional[str] = Field(default=None, validation_alias=AliasChoices("apikey", "token"))
 
 
 class FileInput(BaseModel):
@@ -24,6 +32,7 @@ class ChatMessageInput(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: List[ChatMessageInput]
+    integrations: Optional[Dict[str, IntegrationCredentials]] = None
     stream: bool = False
     temperature: Optional[float] = 0.7
     max_tokens: Optional[int] = None

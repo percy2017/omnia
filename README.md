@@ -1,185 +1,82 @@
 # Omnia Gateway
 
-Gateway FastAPI de **2 endpoints públicos** apuntado a **Ollama Cloud** (`deepseek-v4-pro`). Para vender suscripciones de LLM con gestión de cuotas.
-
-**No es OpenAI-compatible.** Tiene formato propio.
-
----
+API Gateway inteligente con soporte para herramientas (tools) e integraciones externas. Construido con FastAPI + LLMs.
 
 ## Stack
 
-- **Framework:** FastAPI (Python)
-- **Base de datos:** SQLite + aiosqlite
-- **ORM:** SQLModel
-- **Upstream LLM:** Ollama Cloud (`deepseek-v4-pro`)
-- **Streaming:** SSE (`text/event-stream`)
-- **Admin:** HTML vanilla + Tailwind CSS (vía CDN)
+- **Framework:** FastAPI + async SQLAlchemy/SQLModel
+- **Base de datos:** SQLite via aiosqlite
+- **LLM:** Ollama API compatible
+- **Streaming:** SSE (text/event-stream)
 
----
+## Endpoints públicos
 
-## Instalación local
+| Método | Ruta | Auth | Descripción |
+|--------|------|------|-------------|
+| `POST` | `/v1/register` | No | Crear usuario y obtener API key |
+| `POST` | `/v1/check-email` | No | Verificar si el email existe |
+| `GET` | `/v1/plans` | No | Listar planes disponibles |
+| `GET` | `/v1/profile` | Bearer | Perfil, plan y uso del mes |
+| `PUT` | `/v1/profile` | Bearer | Actualizar datos del perfil |
+| `PUT` | `/v1/profile/plan` | Bearer | Cambiar de plan |
+| `POST` | `/v1/chat/completions` | Bearer | Chat síncrono o streaming |
+| `GET` | `/v1/conversation` | Bearer | Historial de conversación |
+| `GET` | `/v1/conversation/export` | Bearer | Exportar historial (JSON/CSV) |
+| `DELETE` | `/v1/conversation` | Bearer | Limpiar historial |
 
-```bash
-cd /home/openflow-api/omnia
-python3 -m venv venv
-source venv/bin/activate
-pip install fastapi uvicorn sqlmodel aiosqlite httpx
-```
+## Tools disponibles
 
-## Ejecutar (con recarga automática)
+| Tool | Tipo | Descripción |
+|------|------|-------------|
+| `webfetch` | Interna | Obtiene contenido de URLs y lo convierte a markdown/text/html |
+| `woocommerce` | Integración | CRUD completo de WooCommerce: productos, órdenes, clientes, cupones, atributos, tags, reseñas, reembolsos, impuestos, reportes |
+| `evolution` | Integración | Gestión de WhatsApp via Evolution API: mensajes, instancias, grupos, chats, webhooks |
+| `memory` | Interna | Memoria de largo plazo del usuario: perfil (USER.md) y memoria de conversaciones (MEMORY.md) |
 
-```bash
-cd /home/openflow-api/omnia
-source venv/bin/activate
-uvicorn main:app --host 0.0.0.0 --port 9000 --reload
-```
+### Integraciones
 
----
-
-## Endpoints Públicos (2)
-
-| Método | Endpoint | Descripción |
-|--------|----------|-------------|
-| `POST` | `/v1/chat/completions` | Chat (stream o JSON completo) |
-| `POST` | `/v1/profile` | Ver plan y tokens restantes |
-
-**Admin (oculto en docs):**
-
-| Método | Endpoint | Auth | Descripción |
-|--------|----------|------|-------------|
-| `GET` | `/dashboard` | Basic Auth | Panel administrativo HTML |
-| `POST` | `/api/admin/users` | Basic Auth | Crear usuario |
-| `GET` | `/api/admin/users` | Basic Auth | Listar usuarios |
-| `POST` | `/api/admin/plans` | Basic Auth | Crear plan |
-| Otros... | — | — | CRUD interno |
-
----
-
-## Chat
-
-### Request
-
-```json
-POST /v1/chat/completions
-Content-Type: application/json
-
-{
-  "messages": [{"role": "user", "content": "Hola mundo"}],
-  "stream": false,
-  "temperature": 0.7,
-  "tools": []
-}
-```
-
-### Response
+Las credenciales de integraciones se envían en el campo `integrations` del request, no en los mensajes. El backend las inyecta directamente a la tool — el LLM nunca ve las credenciales.
 
 ```json
 {
-  "model": "omnia-v1",
-  "message": {
-    "role": "assistant",
-    "content": "Hola! Que tal?",
-    "thinking": "El usuario saluda...",
-    "tool_calls": null
-  },
-  "usage": {
-    "prompt_tokens": 7,
-    "completion_tokens": 121,
-    "total_tokens": 128
-  },
-  "provider": "ollama"
-}
-```
-
----
-
-## Profile (ver plan y tokens)
-
-### Request
-
-```json
-POST /v1/profile
-Content-Type: application/json
-
-{
-  "api_key": "sk-omnia-XXXXXXXX"
-}
-```
-
-### Response
-
-```json
-{
-  "user": {
-    "id": 1,
-    "name": "Usuario Demo",
-    "email": "demo@omnia.ai"
-  },
-  "plan": {
-    "name": "Gratis",
-    "monthly_price": 0.0,
-    "included_tokens": 10000
-  },
-  "usage": {
-    "monthly_tokens": 1520,
-    "monthly_requests": 12,
-    "tokens_remaining": 8480
+  "messages": [
+    { "role": "system", "content": "Eres un asistente..." },
+    { "role": "user", "content": "mensaje del usuario" }
+  ],
+  "integrations": {
+    "woocommerce": {
+      "siteUrl": "https://mitienda.com",
+      "consumerKey": "ck_xxx",
+      "consumerSecret": "cs_xxx"
+    },
+    "evolution": {
+      "serverUrl": "https://evo.example.com",
+      "apikey": "token123"
+    }
   }
 }
 ```
 
----
+## Contexto inteligente
 
-## Modelo de datos (simplificado)
+- El historial se gestiona en DB. El cliente solo envía el último mensaje.
+- Fecha/hora UTC y datos del usuario se inyectan automáticamente en cada request.
+- USER.md (perfil) y MEMORY.md (memoria) se inyectan como contexto al LLM.
+- Cuando el contexto alcanza el 80% del límite del modelo, se recorta al 40%.
+- Los pares eliminados se resumen por el LLM y se guardan en MEMORY.md.
+- La DB conserva el historial completo del usuario.
 
+## Administración
+
+Panel SQLAdmin en `/dashboard` con login `admin` / `omnia2024!`. CRUD completo de usuarios, planes, proveedores LLM, configuración global, conversaciones y logs de uso.
+
+## Ejecución
+
+El servicio se ejecuta via systemd con autorecarga:
+
+```bash
+sudo systemctl start omnia
+sudo systemctl stop omnia
+sudo systemctl restart omnia
+journalctl -u omnia -n 50 -f
 ```
-User (name, email, api_key, plan_id, is_active)
-  └── Plan (name, monthly_price, included_tokens)
-  └── UsageLog (prompt_tokens, completion_tokens, total_tokens)
-```
-
-**Regla:** Un usuario = un plan + un api_key. Sin tablas intermedias.
-
----
-
-## Planes disponibles
-
-| Plan | Precio/mes | Tokens/mes |
-|------|-----------|------------|
-| Gratis | $0.00 | 10,000 |
-| Básico | $9.99 | 100,000 |
-| Plus | $29.99 | 500,000 |
-| Premium | $99.99 | 2,000,000 |
-
----
-
-## Variables de entorno
-
-| Variable | Default | Descripción |
-|----------|---------|-------------|
-| `OLLAMA_API_KEY` | hardcoded | Token Ollama Cloud |
-| `OLLAMA_BASE_URL` | `https://ollama.com/api` | URL base |
-| `OLLAMA_MODEL` | `deepseek-v4-pro` | Modelo |
-| `DATABASE_URL` | `sqlite+aiosqlite:///./omnia.db` | SQLite |
-| `ADMIN_USERNAME` | `admin` | Dashboard user |
-| `ADMIN_PASSWORD` | `omnia2024!` | Dashboard pass |
-
----
-
-## Decisiones clave
-
-1. **2 endpoints publicos nada mas.** Admin oculto en docs.
-2. **Formato propio.** No imitamos a OpenAI.
-3. **El usuario tiene plan+key directamente.** Sin `subscriptions` ni `apikeys` tabla aparte.
-4. **Thinking field.** DeepSeek v4-pro expone su razonamiento interno.
-5. **Tool calling.** Soportado nativamente por Ollama.
-6. **Streaming SSE.** Eventos `text/event-stream` con deltas.
-
----
-
-## Estado
-
-- Chat + Profile funcionando
-- Dashboard con 4 planes
-- Auth por api_key en `/v1/profile` (body JSON)
-- Sin auth todavia en `/v1/chat/completions`

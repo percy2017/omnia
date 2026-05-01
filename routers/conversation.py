@@ -22,19 +22,35 @@ async def _get_messages(user, session):
 
 
 def _serialize(messages):
-    return [
-        {
-            "role": m.role,
-            "content": m.content,
-            "thinking": m.thinking,
-            "tool_calls": json.loads(m.tool_calls) if m.tool_calls and m.role == "assistant" else None,
-            "tool_name": m.tool_calls if m.tool_calls and m.role == "tool" else None,
-            "files": json.loads(m.files) if m.files else None,
-            "tokens": m.tokens,
-            "created_at": m.created_at.isoformat() if m.created_at else None,
-        }
-        for m in messages
-    ]
+    result = []
+    for m in messages:
+        entry = {"role": m.role, "content": m.content, "created_at": m.created_at.isoformat() if m.created_at else None}
+
+        if m.role == "assistant":
+            if m.thinking:
+                entry["thinking"] = m.thinking
+            if m.tool_calls:
+                try:
+                    entry["tool_calls"] = json.loads(m.tool_calls)
+                except (json.JSONDecodeError, TypeError):
+                    pass
+            if m.tokens:
+                entry["tokens"] = m.tokens
+
+        elif m.role == "user":
+            if m.files:
+                try:
+                    entry["files"] = json.loads(m.files)
+                except (json.JSONDecodeError, TypeError):
+                    pass
+
+        elif m.role == "tool":
+            if m.tool_calls:
+                entry["tool_name"] = m.tool_calls
+
+        result.append({k: v for k, v in entry.items() if v is not None})
+
+    return result
 
 
 @router.get("/v1/conversation")
@@ -58,12 +74,14 @@ async def export_conversation(
     if format == "csv":
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow(["role", "content", "thinking", "tokens", "created_at"])
+        writer.writerow(["role", "content", "thinking", "tool_calls", "tool_name", "tokens", "created_at"])
         for m in serialized:
             writer.writerow([
                 m["role"],
                 m["content"],
                 m.get("thinking") or "",
+                json.dumps(m.get("tool_calls"), ensure_ascii=False) if m.get("tool_calls") else "",
+                m.get("tool_name") or "",
                 m.get("tokens") or "",
                 m.get("created_at") or "",
             ])

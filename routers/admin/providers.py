@@ -100,7 +100,11 @@ async def get_ollama_models(provider_id: int, session: AsyncSession = Depends(ge
                         d = r.json()
                         caps = d.get("capabilities", [])
                         info = d.get("model_info", {})
-                        ctx = (info.get("deepseek4.context_length") or info.get("llama.context_length") or info.get("qwen2.context_length") or info.get("gemma3.context_length") or info.get("glm4.context_length") or info.get("kimi-k2.context_length") or info.get("deepseek2.context_length") or info.get("qwen3vlmoe.context_length") or info.get("ministral.context_length") or info.get("nemotron.context_length") or None)
+                        ctx = None
+                        for k in info:
+                            if "context_length" in k:
+                                ctx = info[k]
+                                break
                         return {"name": name, "vision": "vision" in caps, "tools": "tools" in caps, "thinking": "thinking" in caps, "context": ctx, "params": d.get("details", {}).get("parameter_size", "")}
                 except Exception:
                     pass
