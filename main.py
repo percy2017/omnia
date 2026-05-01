@@ -34,7 +34,7 @@ class UserAdmin(ModelView, model=User):
     name = "Usuario"
     name_plural = "Usuarios"
     icon = "fa-solid fa-users"
-    column_list = [User.id, User.name, User.plan, User.is_active, User.created_at]
+    column_list = [User.id, User.name, User.email, User.phone, User.plan, User.is_active, User.created_at]
     column_searchable_list = [User.name, User.email]
     column_type_formatters = {
         datetime: lambda dt: dt.strftime("%d/%m/%y"),
