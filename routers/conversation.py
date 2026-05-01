@@ -3,9 +3,11 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from db.database import get_session
-from db.models import Conversation
+from db.models import Conversation, File
 from db.dependencies import get_current_user
-import json, csv, io
+import json, csv, io, os, shutil
+
+UPLOAD_DIR = "uploads"
 
 router = APIRouter()
 
@@ -27,6 +29,7 @@ def _serialize(messages):
             "thinking": m.thinking,
             "tool_calls": json.loads(m.tool_calls) if m.tool_calls and m.role == "assistant" else None,
             "tool_name": m.tool_calls if m.tool_calls and m.role == "tool" else None,
+            "files": json.loads(m.files) if m.files else None,
             "tokens": m.tokens,
             "created_at": m.created_at.isoformat() if m.created_at else None,
         }
@@ -83,8 +86,12 @@ async def delete_conversation(
     user = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    await session.execute(
-        Conversation.__table__.delete().where(Conversation.user_id == user.id)
-    )
+    await session.execute(Conversation.__table__.delete().where(Conversation.user_id == user.id))
+    await session.execute(File.__table__.delete().where(File.user_id == user.id))
     await session.commit()
-    return {"detail": "Historial eliminado correctamente"}
+
+    user_dir = os.path.join(UPLOAD_DIR, str(user.id))
+    if os.path.exists(user_dir):
+        shutil.rmtree(user_dir)
+
+    return {"detail": "Historial y archivos eliminados correctamente"}

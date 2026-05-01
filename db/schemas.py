@@ -1,11 +1,24 @@
 from pydantic import BaseModel
 from typing import List, Optional, Literal, Any, Dict
 
-# --- Formato de ENTRADA de Omnia ---
+
+class FileInput(BaseModel):
+    name: str
+    data: str
+    type: str
+
+class FileOutput(BaseModel):
+    id: int
+    name: str
+    url: str
+    type: str
+    size: int
 
 class ChatMessageInput(BaseModel):
     role: Literal["system", "user", "assistant", "tool"]
     content: str
+    images: Optional[List[str]] = None
+    files: Optional[List[FileInput]] = None
     tool_calls: Optional[List[Dict]] = None
     tool_name: Optional[str] = None
 
@@ -16,8 +29,6 @@ class ChatRequest(BaseModel):
     max_tokens: Optional[int] = None
     tools: Optional[List[Dict]] = None
 
-
-# --- Formato de SALIDA de Omnia ---
 
 class ChatMessageOutput(BaseModel):
     role: Literal["assistant"]
@@ -39,5 +50,6 @@ class UsageOutput(BaseModel):
 
 class ChatResponse(BaseModel):
     message: ChatMessageOutput
+    files: List[FileOutput] = []
     history: List[HistoryEntry] = []
     usage: UsageOutput

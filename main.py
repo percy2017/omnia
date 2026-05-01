@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from datetime import datetime
 from starlette.middleware.sessions import SessionMiddleware
@@ -8,7 +9,7 @@ from db.config import ADMIN_USERNAME, ADMIN_PASSWORD
 
 from sqladmin import Admin, ModelView
 from sqladmin.authentication import AuthenticationBackend
-from db.models import User, Plan, Provider, GlobalConfig, UsageLog, Conversation
+from db.models import User, Plan, Provider, GlobalConfig, UsageLog, Conversation, File
 from db.database import engine
 
 class BasicAuthBackend(AuthenticationBackend):
@@ -57,7 +58,7 @@ class ProviderAdmin(ModelView, model=Provider):
     name = "Proveedor"
     name_plural = "Proveedores"
     icon = "fa-solid fa-server"
-    column_list = [Provider.id, Provider.name, Provider.endpoint_url, Provider.default_model, Provider.context_length, Provider.priority, Provider.active]
+    column_list = [Provider.id, Provider.name, Provider.endpoint_url, Provider.default_model, Provider.context_length, Provider.vision, Provider.priority, Provider.active]
     edit_template = "sqladmin/provider_edit.html"
 
 class GlobalConfigAdmin(ModelView, model=GlobalConfig):
@@ -112,6 +113,9 @@ admin_panel.add_view(ProviderAdmin)
 admin_panel.add_view(GlobalConfigAdmin)
 admin_panel.add_view(ConversationAdmin)
 admin_panel.add_view(UsageLogAdmin)
+
+# Static uploads
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 # Public APIs
 app.include_router(chat.router, tags=["Chat"])

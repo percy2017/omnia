@@ -40,6 +40,7 @@ async def _profile_response(user: User, session: AsyncSession) -> dict:
             "email": user.email,
             "phone": user.phone,
             "is_active": user.is_active,
+            "created_at": user.created_at,
         },
         "plan": {
             "name": plan.name,

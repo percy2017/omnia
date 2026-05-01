@@ -9,4 +9,4 @@ uvicorn.log
 dist/
 build/
 .DS_Store
-MESSAGE-TO-NEXTJS.md
+MESSAGE-TO-NEXTJS.mduploads/

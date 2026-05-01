@@ -16,6 +16,7 @@ class ProviderCreate(BaseModel):
     default_model: str
     priority: int = 0
     active: bool = True
+    vision: bool = False
 
 class ProviderUpdate(BaseModel):
     name: Optional[str] = None
@@ -24,6 +25,7 @@ class ProviderUpdate(BaseModel):
     default_model: Optional[str] = None
     priority: Optional[int] = None
     active: Optional[bool] = None
+    vision: Optional[bool] = None
 
 @router.post("/providers")
 async def create_provider(data: ProviderCreate, session: AsyncSession = Depends(get_session)):
@@ -50,7 +52,7 @@ async def update_provider(provider_id: int, data: ProviderUpdate, session: Async
     provider = await session.get(Provider, provider_id)
     if not provider:
         raise HTTPException(status_code=404, detail="Provider not found")
-    for field in ("name", "endpoint_url", "api_key", "default_model", "priority", "active"):
+    for field in ("name", "endpoint_url", "api_key", "default_model", "vision", "priority", "active"):
         value = getattr(data, field, None)
         if value is not None:
             setattr(provider, field, value)

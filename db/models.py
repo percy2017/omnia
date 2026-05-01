@@ -35,6 +35,7 @@ class Provider(SQLModel, table=True):
     api_key: str
     default_model: str = "deepseek-v4-pro"
     context_length: int = 4096
+    vision: bool = False
     priority: int = 0
     active: bool = True
     created_at: datetime = Field(default_factory=datetime.utcnow)
@@ -46,6 +47,7 @@ class Conversation(SQLModel, table=True):
     content: str
     thinking: Optional[str] = Field(default=None)
     tool_calls: Optional[str] = Field(default=None)
+    files: Optional[str] = Field(default=None)
     tokens: Optional[int] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -55,6 +57,15 @@ class UsageLog(SQLModel, table=True):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class File(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id")
+    original_name: str
+    stored_name: str
+    mime_type: str
+    size: int
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 class GlobalConfig(SQLModel, table=True):

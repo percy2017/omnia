@@ -3,7 +3,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
 from db.database import get_session
-from db.models import User, Plan, UsageLog, Conversation
+from db.models import User, Plan, UsageLog, Conversation, File
+import os, shutil
+
+UPLOAD_DIR = "uploads"
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
@@ -85,8 +88,17 @@ async def delete_user(user_id: int, session: AsyncSession = Depends(get_session)
     user = await session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+
+    # DB: delete conversations, usage logs, files
     await session.execute(Conversation.__table__.delete().where(Conversation.user_id == user_id))
     await session.execute(UsageLog.__table__.delete().where(UsageLog.user_id == user_id))
+    await session.execute(File.__table__.delete().where(File.user_id == user_id))
+
+    # Disk: delete user's upload directory
+    user_dir = os.path.join(UPLOAD_DIR, str(user_id))
+    if os.path.exists(user_dir):
+        shutil.rmtree(user_dir)
+
     await session.delete(user)
     await session.commit()
     return {"detail": "Usuario y todos sus datos eliminados correctamente"}

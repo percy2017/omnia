@@ -60,6 +60,8 @@ def _build_body(request: ChatRequest, provider: Provider, stream: bool) -> dict:
             msg["tool_calls"] = m.tool_calls
         if m.tool_name:
             msg["tool_name"] = m.tool_name
+        if m.images:
+            msg["images"] = m.images
         raw_messages.append(msg)
 
     body = {

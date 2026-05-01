@@ -60,7 +60,7 @@ async function fetchOllamaModels() {
                 <td>${m.vision ? '<span class="text-success">✓</span>' : '<span class="text-muted">—</span>'}</td>
                 <td>${m.tools ? '<span class="text-success">✓</span>' : '<span class="text-muted">—</span>'}</td>
                 <td>${m.thinking ? '<span class="text-success">✓</span>' : '<span class="text-muted">—</span>'}</td>
-                <td><button class="btn btn-sm btn-outline-success" onclick="setModel('${m.name}', ${m.context || 4096})">Usar</button></td>
+                <td><button class="btn btn-sm btn-outline-success" onclick="setModel('${m.name}', ${m.context || 4096}, ${m.vision})">Usar</button></td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -72,7 +72,7 @@ async function fetchOllamaModels() {
     container.innerHTML = '<div class="alert alert-danger m-3">Error: ' + e.message + '</div>';
   }
 }
-function setModel(name, ctx) {
+function setModel(name, ctx, vision) {
   const modelInput = document.getElementById('default_model');
   if (modelInput) {
     modelInput.value = name;
@@ -84,6 +84,10 @@ function setModel(name, ctx) {
     ctxInput.value = ctx;
     ctxInput.classList.add('border-success');
     setTimeout(() => ctxInput.classList.remove('border-success'), 1500);
+  }
+  const visionInput = document.getElementById('vision');
+  if (visionInput) {
+    visionInput.checked = vision;
   }
 }
 fetchOllamaModels();

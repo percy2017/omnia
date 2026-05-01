@@ -1,11 +1,13 @@
 import json
+import os
+import secrets
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
-from db.schemas import ChatRequest, ChatResponse, ChatMessageOutput, HistoryEntry, UsageOutput, ChatMessageInput
-from db.models import Provider, UsageLog, Plan, Conversation, GlobalConfig
+from db.schemas import ChatRequest, ChatResponse, ChatMessageOutput, HistoryEntry, UsageOutput, ChatMessageInput, FileOutput
+from db.models import Provider, UsageLog, Plan, Conversation, GlobalConfig, File
 from services.ollama import generate, generate_stream
 from db.database import get_session
 from db.dependencies import get_current_user, require_active_plan
@@ -15,6 +17,8 @@ from datetime import datetime
 router = APIRouter()
 
 DEFAULT_SYSTEM = "Eres un asistente útil y amigable. Responde siempre en español."
+
+UPLOAD_DIR = "uploads"
 
 
 async def _get_global_config(session: AsyncSession) -> GlobalConfig:
@@ -100,7 +104,10 @@ async def _build_payload(session: AsyncSession, user, request: ChatRequest, gcon
 
     user_msg = [m for m in request.messages if m.role == "user"]
     if user_msg:
-        messages.append({"role": "user", "content": user_msg[-1].content})
+        msg = {"role": "user", "content": user_msg[-1].content}
+        if user_msg[-1].images:
+            msg["images"] = user_msg[-1].images
+        messages.append(msg)
 
     return messages
 
@@ -124,33 +131,25 @@ def _trim_messages(messages: list, max_context: int) -> list:
     return trimmed
 
 
-def _to_mini_request(messages: list, gconfig: GlobalConfig) -> ChatRequest:
-    return ChatRequest(
-        messages=[ChatMessageInput(role=m["role"], content=m["content"]) for m in messages],
-        stream=gconfig.stream,
-        temperature=gconfig.temperature,
-    )
-
-
 async def _chat_loop(messages: list, provider: Provider, tools_schemas: list):
-    """Ejecuta el ciclo de chat + tool calls. Retorna (data_final, total_prompt, total_completion, mensajes_adicionales).
-    El LLM es libre de usar tools las veces que necesite."""
     total_prompt = 0
     total_completion = 0
     current_messages = messages
     nuevos_mensajes = []
 
     while True:
+        has_images = any(m.get("images") for m in current_messages)
         req = ChatRequest(
             messages=[ChatMessageInput(
                 role=m["role"],
                 content=m.get("content", ""),
                 tool_calls=m.get("tool_calls"),
                 tool_name=m.get("tool_name"),
+                images=m.get("images"),
             ) for m in current_messages],
             stream=False,
             temperature=0.7,
-            tools=tools_schemas,
+            tools=[] if has_images else tools_schemas,
         )
         data = await generate(req, provider)
         msg = data.get("message", {})
@@ -162,7 +161,6 @@ async def _chat_loop(messages: list, provider: Provider, tools_schemas: list):
         if not tool_calls:
             return data, total_prompt, total_completion, nuevos_mensajes
 
-        # Guardar assistant con tool_calls (incluyendo thinking de este turno)
         tool_msg = {"role": "assistant", "content": msg.get("content", ""), "thinking": msg.get("thinking"), "tool_calls": tool_calls}
         current_messages.append(tool_msg)
         nuevos_mensajes.append(tool_msg)
@@ -194,12 +192,77 @@ async def chat_completions(
     provider = await _pick_provider(session)
     gconfig = await _get_global_config(session)
 
+    # Process files from request
+    uploaded_files = []
+    for m in request.messages:
+        if m.files:
+            for f in m.files:
+                uuid = secrets.token_hex(8)
+                ext = os.path.splitext(f.name)[1]
+                stored_name = f"{uuid}_{f.name}"
+                user_dir = os.path.join(UPLOAD_DIR, str(user.id))
+                os.makedirs(user_dir, exist_ok=True)
+                filepath = os.path.join(user_dir, stored_name)
+
+                import base64
+                raw_data = f.data
+                if raw_data.startswith("data:"):
+                    raw_bytes = base64.b64decode(raw_data.split(",", 1)[1])
+                else:
+                    raw_bytes = base64.b64decode(raw_data)
+                size = len(raw_bytes)
+
+                with open(filepath, "wb") as fh:
+                    fh.write(raw_bytes)
+
+                file_record = File(
+                    user_id=user.id,
+                    original_name=f.name,
+                    stored_name=stored_name,
+                    mime_type=f.type,
+                    size=size,
+                )
+                session.add(file_record)
+                await session.commit()
+                await session.refresh(file_record)
+
+                uploaded_files.append(FileOutput(
+                    id=file_record.id,
+                    name=f.name,
+                    url=f"/uploads/{user.id}/{stored_name}",
+                    type=f.type,
+                    size=size,
+                ))
+
+    # Build payload
     payload_messages = await _build_payload(session, user, request, gconfig)
+
+    # Add images from files to the LAST user message if provider has vision
+    if provider.vision:
+        import base64
+        for m in request.messages:
+            if m.role == "user" and m.files:
+                for f in m.files:
+                    if f.type.startswith("image/"):
+                        # Strip data:image/...;base64, prefix if present (Ollama expects raw base64)
+                        raw = f.data
+                        if "," in raw:
+                            raw = raw.split(",", 1)[1]
+                        for pm in reversed(payload_messages):
+                            if pm["role"] == "user":
+                                pm.setdefault("images", []).append(raw)
+                                break
+
     payload_messages = _trim_messages(payload_messages, provider.context_length)
 
     user_msg = [m for m in request.messages if m.role == "user"]
     if user_msg:
-        session.add(Conversation(user_id=user.id, role="user", content=user_msg[-1].content))
+        files_json = json.dumps([f.model_dump() for f in uploaded_files], ensure_ascii=False) if uploaded_files else None
+        session.add(Conversation(
+            user_id=user.id, role="user",
+            content=user_msg[-1].content,
+            files=files_json,
+        ))
         await session.commit()
 
     final_data, total_prompt, total_completion, tool_history = await _chat_loop(
@@ -214,27 +277,12 @@ async def chat_completions(
 
     for th in tool_history:
         if th["role"] == "assistant":
-            session.add(Conversation(
-                user_id=user.id, role="assistant",
-                content=th.get("content", ""),
-                tool_calls=json.dumps(th["tool_calls"], ensure_ascii=False),
-                tokens=0,
-            ))
+            session.add(Conversation(user_id=user.id, role="assistant", content=th.get("content", ""), tool_calls=json.dumps(th["tool_calls"], ensure_ascii=False), tokens=0))
         elif th["role"] == "tool":
-            session.add(Conversation(
-                user_id=user.id, role="tool",
-                content=th.get("content", ""),
-                tool_calls=th.get("tool_name", ""),
-                tokens=0,
-            ))
+            session.add(Conversation(user_id=user.id, role="tool", content=th.get("content", ""), tool_calls=th.get("tool_name", ""), tokens=0))
 
     session.add(UsageLog(user_id=user.id, prompt_tokens=total_prompt, completion_tokens=total_completion, total_tokens=total_tokens))
-    session.add(Conversation(
-        user_id=user.id, role="assistant",
-        content=msg.get("content", ""),
-        thinking=msg.get("thinking"),
-        tokens=total_tokens,
-    ))
+    session.add(Conversation(user_id=user.id, role="assistant", content=msg.get("content", ""), thinking=msg.get("thinking"), tokens=total_tokens))
     await session.commit()
 
     plan = await session.get(Plan, user.plan_id)
@@ -243,18 +291,9 @@ async def chat_completions(
     history = []
     for th in tool_history:
         if th["role"] == "assistant":
-            history.append(ChatMessageOutput(
-                role="assistant",
-                content=th.get("content", ""),
-                thinking=th.get("thinking"),
-                tool_calls=_normalize_tool_calls(th.get("tool_calls")),
-            ))
+            history.append(ChatMessageOutput(role="assistant", content=th.get("content", ""), thinking=th.get("thinking"), tool_calls=_normalize_tool_calls(th.get("tool_calls"))))
         elif th["role"] == "tool":
-            history.append(HistoryEntry(
-                role="tool",
-                content=th.get("content", ""),
-                tool_name=th.get("tool_name"),
-            ))
+            history.append(HistoryEntry(role="tool", content=th.get("content", ""), tool_name=th.get("tool_name")))
 
     return ChatResponse(
         message=ChatMessageOutput(
@@ -263,6 +302,7 @@ async def chat_completions(
             thinking=msg.get("thinking"),
             tool_calls=_normalize_tool_calls(msg.get("tool_calls")),
         ),
+        files=uploaded_files,
         history=history,
         usage=UsageOutput(**usage),
     )

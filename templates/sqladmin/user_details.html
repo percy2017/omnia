@@ -23,20 +23,27 @@
         <a href="{{ url_for('admin:edit', identity=model_view.identity, pk=model.id) }}" class="btn btn-primary">Editar</a>
       </div>
     </div>
-  </div>
 
-  <div class="col-md-6">
-    <div class="card mb-3" id="usage-card">
+    <div class="card mt-3" id="usage-card">
       <div class="card-header"><h3 class="card-title">Uso del Mes</h3></div>
       <div class="card-body">
         <div id="usage-content" class="text-muted">Cargando...</div>
       </div>
     </div>
+  </div>
 
+  <div class="col-md-6">
     <div class="card mb-3">
       <div class="card-header"><h3 class="card-title">Últimos usos</h3></div>
       <div class="card-body p-0">
         <div id="logs-content" class="text-muted p-3">Cargando...</div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header"><h3 class="card-title">Archivos subidos</h3></div>
+      <div class="card-body p-0">
+        <div id="files-content" class="text-muted p-3">Cargando...</div>
       </div>
     </div>
   </div>
@@ -59,10 +66,8 @@ async function loadUsage() {
     const res = await fetch('/api/admin/usage/{{ model.id }}');
     if (!res.ok) throw new Error(await res.text());
     const d = await res.json();
-
     const pct = d.plan_tokens > 0 ? (d.monthly_tokens / d.plan_tokens * 100).toFixed(1) : 0;
     const barColor = pct > 80 ? 'bg-danger' : pct > 50 ? 'bg-warning' : 'bg-success';
-
     document.getElementById('usage-content').innerHTML = `
       <div class="mb-3">
         <div class="d-flex justify-content-between mb-1">
@@ -86,8 +91,7 @@ async function loadUsage() {
           <div class="text-2xl fw-bold text-info">${d.total_requests}</div>
           <div class="text-muted small">Total reqs</div>
         </div>
-      </div>
-    `;
+      </div>`;
 
     const logsHtml = d.logs.length
       ? `<div class="table-responsive"><table class="table table-vcenter table-sm mb-0">
@@ -98,12 +102,39 @@ async function loadUsage() {
           </tbody></table></div>`
       : '<div class="p-3 text-muted">Sin uso registrado</div>';
     document.getElementById('logs-content').innerHTML = logsHtml;
-
   } catch (e) {
     document.getElementById('usage-content').innerHTML = `<div class="alert alert-danger mb-0">Error: ${e.message}</div>`;
   }
 }
 loadUsage();
+
+async function loadFiles() {
+  const container = document.getElementById('files-content');
+  try {
+    const res = await fetch('/api/admin/files/{{ model.id }}');
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    if (!d.files.length) {
+      container.innerHTML = '<div class="p-3 text-muted">Sin archivos</div>';
+      return;
+    }
+    container.innerHTML = '<div class="table-responsive"><table class="table table-vcenter table-sm mb-0"><thead><tr><th>Nombre</th><th>Tipo</th><th>Tamaño</th><th>Fecha</th><th></th></tr></thead><tbody>' +
+      d.files.map(f => {
+        const isImage = f.type.startsWith('image/');
+        const size = f.size >= 1048576 ? (f.size/1048576).toFixed(1)+'MB' : f.size >= 1024 ? (f.size/1024).toFixed(0)+'KB' : f.size+'B';
+        return `<tr>
+          <td style="font-size:0.8rem">${f.name}</td>
+          <td><span class="badge bg-secondary" style="font-size:0.7rem">${f.type}</span></td>
+          <td style="font-size:0.75rem">${size}</td>
+          <td class="text-nowrap" style="font-size:0.75rem">${new Date(f.created_at).toLocaleString()}</td>
+          <td>${isImage ? `<a href="${f.url}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-eye"></i></a>` : `<a href="${f.url}" target="_blank" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-download"></i></a>`}</td>
+        </tr>`;
+      }).join('') + '</tbody></table></div>';
+  } catch (e) {
+    container.innerHTML = `<div class="alert alert-danger mb-0">Error: ${e.message}</div>`;
+  }
+}
+loadFiles();
 
 async function loadConversation() {
   const container = document.getElementById('conversation-content');

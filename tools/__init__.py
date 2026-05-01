@@ -1,18 +1,9 @@
 from . import webfetch
-from . import vision
 
 REGISTRY = {
     "webfetch": {
         "schema": webfetch.SCHEMA,
         "handler": webfetch.execute,
-    },
-    "ocr_image": {
-        "schema": vision.OCR_SCHEMA,
-        "handler": vision.execute_ocr,
-    },
-    "describe_image": {
-        "schema": vision.DESCRIBE_SCHEMA,
-        "handler": vision.execute_describe,
     },
 }
 
