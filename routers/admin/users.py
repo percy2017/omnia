@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
 from db.database import get_session
-from db.models import User, Plan, UsageLog
+from db.models import User, Plan, UsageLog, Conversation
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
@@ -85,9 +85,11 @@ async def delete_user(user_id: int, session: AsyncSession = Depends(get_session)
     user = await session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    await session.execute(Conversation.__table__.delete().where(Conversation.user_id == user_id))
+    await session.execute(UsageLog.__table__.delete().where(UsageLog.user_id == user_id))
     await session.delete(user)
     await session.commit()
-    return {"detail": "User deleted"}
+    return {"detail": "Usuario y todos sus datos eliminados correctamente"}
 
 @router.post("/users/{user_id}/plan")
 async def assign_plan(user_id: int, data: PlanAssign, session: AsyncSession = Depends(get_session)):

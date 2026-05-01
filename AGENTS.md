@@ -26,7 +26,7 @@ DB auto-initializes via `lifespan`. Do not run outside the venv.
 | Método | Path | Auth | Descripción |
 |--------|------|------|-------------|
 | `POST` | `/v1/register` | No | Crear usuario y obtener API key |
-| `POST` | `/v1/check-email` | No | Verificar si email ya existe |
+| `POST` | `/v1/check-email` | No | Verificar si email existe (devuelve user + plan si existe) |
 | `GET` | `/v1/plans` | No | Listar planes disponibles |
 | `GET` | `/v1/profile` | Bearer | Perfil, plan y tokens del mes |
 | `PUT` | `/v1/profile` | Bearer | Actualizar nombre, email, teléfono |

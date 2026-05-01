@@ -28,24 +28,59 @@ async def check_email(
     data: CheckEmailRequest,
     session: AsyncSession = Depends(get_session),
 ):
-    """Verifica si un email ya está registrado."""
-    result = await session.execute(select(User).where(User.email == data.email))
-    user = result.scalar_one_or_none()
-    return {"exists": user is not None}
+    """Verifica si un email ya está registrado. Si existe, devuelve datos del usuario."""
+    result = await session.execute(
+        select(User, Plan).outerjoin(Plan, User.plan_id == Plan.id).where(User.email == data.email)
+    )
+    row = result.first()
+    if not row:
+        return {"exists": False}
+    user, plan = row
+    return {
+        "exists": True,
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "api_key": user.api_key,
+            "plan": {
+                "id": plan.id,
+                "name": plan.name,
+                "monthly_price": plan.monthly_price,
+                "included_tokens": plan.included_tokens,
+            } if plan else None,
+        },
+    }
 
 @router.post("/v1/register", tags=["Usuarios"])
 async def register(
     data: RegisterRequest,
     session: AsyncSession = Depends(get_session),
 ):
-    """Crea un nuevo usuario y devuelve su API key."""
+    """Crea un nuevo usuario y devuelve su API key. Si el email ya existe, retorna el usuario existente."""
+    existing = await session.execute(
+        select(User, Plan).outerjoin(Plan, User.plan_id == Plan.id).where(User.email == data.email)
+    )
+    row = existing.first()
+    if row:
+        user, plan = row
+        return {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "phone": user.phone,
+            "api_key": user.api_key,
+            "plan_id": user.plan_id,
+            "is_active": user.is_active,
+        }
+
     api_key = "sk-omnia-" + secrets.token_urlsafe(32)
     user = User(
         name=data.name,
         email=data.email,
         phone=data.phone,
         api_key=api_key,
-        plan_id=data.plan_id,
+        plan_id=data.plan_id or 1,
     )
     session.add(user)
     await session.commit()
