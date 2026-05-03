@@ -2,6 +2,8 @@
 
 API Gateway inteligente con soporte para herramientas (tools) e integraciones externas. Construido con FastAPI + LLMs.
 
+**Repo:** https://github.com/percy2017/omnia
+
 ## Stack
 
 - **Framework:** FastAPI + async SQLAlchemy/SQLModel
@@ -31,6 +33,7 @@ API Gateway inteligente con soporte para herramientas (tools) e integraciones ex
 | `webfetch` | Interna | Obtiene contenido de URLs y lo convierte a markdown/text/html |
 | `woocommerce` | Integración | CRUD completo de WooCommerce: productos, órdenes, clientes, cupones, atributos, tags, reseñas, reembolsos, impuestos, reportes |
 | `evolution` | Integración | Gestión de WhatsApp via Evolution API: mensajes, instancias, grupos, chats, webhooks |
+| `chatwoot` | Integración | Gestión de Chatwoot: conversaciones, mensajes, contactos, reportes, inboxes, equipos |
 | `memory` | Interna | Memoria de largo plazo del usuario: perfil (USER.md) y memoria de conversaciones (MEMORY.md) |
 
 ### Integraciones

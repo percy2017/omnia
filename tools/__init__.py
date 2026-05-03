@@ -1,4 +1,4 @@
-from . import webfetch, woocommerce, evolution, memory
+from . import webfetch, woocommerce, evolution, memory, chatwoot
 import logging
 
 log = logging.getLogger("omnia.tools")
@@ -19,6 +19,10 @@ REGISTRY = {
     "memory": {
         "schema": memory.SCHEMA,
         "handler": memory.execute,
+    },
+    "chatwoot": {
+        "schema": chatwoot.SCHEMA,
+        "handler": chatwoot.execute,
     },
 }
 

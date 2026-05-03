@@ -8,6 +8,8 @@ class IntegrationCredentials(BaseModel):
     consumer_secret: Optional[str] = Field(default=None, validation_alias=AliasChoices("consumerSecret"))
     server_url: Optional[str] = Field(default=None, validation_alias=AliasChoices("serverUrl", "url"))
     apikey: Optional[str] = Field(default=None, validation_alias=AliasChoices("apikey", "token"))
+    base_url: Optional[str] = Field(default=None, validation_alias=AliasChoices("baseUrl"))
+    account_id: Optional[str] = Field(default=None, validation_alias=AliasChoices("accountId"))
 
 
 class FileInput(BaseModel):

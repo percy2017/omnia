@@ -2,6 +2,8 @@
 
 Single-package FastAPI app. No tests, no lint, no CI. Todo debe funcionar sin errores. API y cliente (Next.js) hechos a medida.
 
+**Repo:** https://github.com/percy2017/omnia
+
 ## Run
 
 ```bash
@@ -15,7 +17,7 @@ journalctl -u omnia -n 50 -f    # ver logs
 # Los cambios se recargan automáticamente (--reload mode)
 ```
 
-DB auto-initializes via `lifespan`. Do not run outside the venv.
+DB auto-initializes via `lifespan`. Variables de entorno via `.env` en la raíz del proyecto (cargado con `dotenv` desde `db/config.py`).
 
 ## Stack & Auth
 
@@ -49,7 +51,7 @@ DB auto-initializes via `lifespan`. Do not run outside the venv.
 - **Contexto inteligente**: si el historial supera el 80% del `context_length` del proveedor, se recorta al 40%. Los pares eliminados se resumen por el LLM y se guardan en `MEMORY.md`. El summary se inyecta automáticamente en el siguiente request. La DB conserva el historial completo.
 - **Configuración global** (`GlobalConfig`): system_prompt, temperature, stream. Se configura desde el dashboard. Si el cliente no envía system prompt, se inyecta el global.
 - **Contexto inyectado automáticamente** en cada request: fecha/hora UTC + nombre/ID del usuario (como segundo mensaje `system` después del prompt).
-- **Tool calling interno**: `webfetch` (interna) y `woocommerce` (integración). Sin límite de turnos. Todos los tokens se contabilizan. La respuesta del chat incluye `history` con thinking, tool_calls y resultados de cada turno.
+- **Tool calling interno**: `webfetch` (interna), `woocommerce`, `evolution`, `chatwoot` (integraciones). Sin límite de turnos. Todos los tokens se contabilizan. La respuesta del chat incluye `history` con thinking, tool_calls y resultados de cada turno.
 - **Integraciones**: el cliente envía credenciales en el campo `integrations` del request (no en messages). El backend las inyecta directamente a la tool — el LLM nunca ve las credenciales.
 - **Logging estructurado** con `logging.getLogger("omnia.*")`. Cada request, tool call y error se loggean con nivel INFO/WARNING.
 - Custom JSON format (not OpenAI-compatible).
@@ -85,6 +87,7 @@ omnia/
 │   ├── webfetch.py         # Tool interna: fetches URLs, converts to markdown/text/html
 │   ├── woocommerce.py      # Tool integración: CRUD completo WooCommerce (productos, órdenes, clientes, cupones, atributos, tags, reseñas, reembolsos, impuestos, reportes)
 │   ├── evolution.py        # Tool integración: WhatsApp via Evolution API (mensajes, instancias, grupos, chats, config)
+│   ├── chatwoot.py         # Tool integración: Chatwoot (conversaciones, mensajes, contactos, reportes, inboxes, equipos)
 │   └── memory.py           # Tool interna: gestiona USER.md (perfil) y MEMORY.md (memoria de largo plazo)
 ├── services/
 │   └── ollama.py           # Raw LLM calls (sync + stream) with error handling
