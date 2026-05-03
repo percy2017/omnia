@@ -1,4 +1,8 @@
 import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(dotenv_path=Path(__file__).parent.parent / ".env")
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./db/omnia.db")
 OLLAMA_API_KEY = os.getenv("OLLAMA_API_KEY", "52b7e63f9e8c41eabebadd1b2b0ff7ff.AHChrVxPWDldQGZpxPOfTiME")
@@ -7,7 +11,7 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "deepseek-v4-pro")
 
 # Admin credentials (override in production!)
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "omnia2024!")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "Admin2026$")
 
 # Hardcoded plans
 PLAN_INFO = {

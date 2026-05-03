@@ -104,12 +104,22 @@ async def delete_conversation(
     user = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
+    # Delete DB records (conversations + files)
     await session.execute(Conversation.__table__.delete().where(Conversation.user_id == user.id))
     await session.execute(File.__table__.delete().where(File.user_id == user.id))
     await session.commit()
 
+    # Remove uploaded files but preserve USER.md and MEMORY.md
     user_dir = os.path.join(UPLOAD_DIR, str(user.id))
     if os.path.exists(user_dir):
-        shutil.rmtree(user_dir)
+        preserved = {"USER.md", "MEMORY.md"}
+        for item in os.listdir(user_dir):
+            if item not in preserved:
+                item_path = os.path.join(user_dir, item)
+                if os.path.isfile(item_path):
+                    os.remove(item_path)
+                elif os.path.isdir(item_path):
+                    import shutil
+                    shutil.rmtree(item_path)
 
-    return {"detail": "Historial y archivos eliminados correctamente"}
+    return {"detail": "Historial y archivos eliminados correctamente. La memoria persistente (USER.md, MEMORY.md) se ha conservado."}

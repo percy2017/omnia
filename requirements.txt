@@ -12,3 +12,4 @@ jinja2
 starlette<1.0.0
 sqladmin
 itsdangerous
+python-dotenv

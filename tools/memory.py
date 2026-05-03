@@ -50,6 +50,7 @@ def _read_file(user_id: int, filename: str) -> str:
 
 def _write_file(user_id: int, filename: str, content: str) -> None:
     path = os.path.join(UPLOAD_DIR, str(user_id), filename)
+    _ensure_user_dir(user_id)
     with open(path, "w", encoding="utf-8") as f:
         f.write(content)
 
